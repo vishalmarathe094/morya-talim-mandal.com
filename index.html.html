@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>मोरया तालिम मंडळ - वर्गणी व देणगी पोर्टल</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: #fff8e7; margin: 0; padding: 20px; color: #333; }
+    .container { max-width: 950px; margin: auto; }
+    .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 25px; border-top: 5px solid #b71c1c; }
+    h1, h2, h3 { text-align: center; color: #b71c1c; margin-top: 0; }
+    .subtitle { text-align: center; color: #e65100; font-weight: bold; margin-bottom: 20px; }
+    
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .form-group { display: flex; flex-direction: column; }
+    label { font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+    input, select { padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; }
+    
+    /* QR Section */
+    #qrSection { grid-column: span 2; display: none; background: #fff3e0; padding: 15px; border-radius: 8px; text-align: center; border: 1px dashed #e65100; }
+    #qrSection img { max-width: 180px; height: auto; margin: 10px 0; border: 2px solid #333; border-radius: 6px; }
+    
+    .btn-submit { grid-column: span 2; background-color: #b71c1c; color: white; border: none; padding: 12px; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+    .btn-submit:hover { background-color: #8e0000; }
+
+    /* Admin Section */
+    .admin-toggle { text-align: right; margin-bottom: 10px; }
+    .btn-admin { background: #333; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+    #adminPanel { display: none; }
+    .stats { display: flex; justify-content: space-between; margin: 15px 0; padding: 12px; background: #e8f5e9; border-radius: 6px; font-weight: bold; }
+    
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+    th { background-color: #b71c1c; color: white; }
+    .badge-pending { background: #ff9800; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+    .badge-approved { background: #2e7d32; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; }
+    
+    .btn-approve { background: #2e7d32; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+    .btn-view { background: #0288d1; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+    .btn-delete { background: #d32f2f; color: white; border: none; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+
+    /* Receipt Modal */
+    #receiptModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000; }
+    .receipt-box { background: #fff; width: 440px; padding: 25px; border-radius: 8px; border: 2px dashed #b71c1c; }
+    .receipt-header { text-align: center; border-bottom: 2px solid #b71c1c; padding-bottom: 10px; }
+    .receipt-body { margin-top: 15px; line-height: 1.8; font-size: 15px; }
+    
+    @media print {
+      body * { visibility: hidden; }
+      #printableReceipt, #printableReceipt * { visibility: visible; }
+      #printableReceipt { position: absolute; left: 0; top: 0; width: 100%; border: 1px solid #000; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  
+  <div class="admin-toggle">
+    <button class="btn-admin" onclick="toggleAdmin()">🔒 मंडळ ॲडमिन लॉगिन</button>
+  </div>
+
+  <!-- Donation Registration Form -->
+  <div class="card" id="donationCard">
+    <h1>।। श्री गणेशाय नमः ।।</h1>
+    <h2>मोरया तालिम मंडळ</h2>
+    <p class="subtitle">गणेशोत्सव वर्गणी व देणगी पोर्टल</p>
+
+    <form id="donationForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>देणगीदाराचे नाव (Full Name):</label>
+          <input type="text" id="donorName" required placeholder="उदा. राहुल शांताराम पाटील">
+        </div>
+        <div class="form-group">
+          <label>रक्कम ₹ (Amount):</label>
+          <input type="number" id="amount" required placeholder="रक्कम प्रविष्ट करा" oninput="updateQrCode()">
+        </div>
+        <div class="form-group">
+          <label>मोबाईल नंबर (Mobile No):</label>
+          <input type="tel" id="mobile" required placeholder="१० अंकी मोबाईल नंबर">
+        </div>
+        <div class="form-group">
+          <label>पत्ता / गल्ली (Address):</label>
+          <input type="text" id="address" placeholder="पत्ता किंवा विभाग">
+        </div>
+        <div class="form-group" style="grid-column: span 2;">
+          <label>पेमेंट प्रकार (Payment Mode):</label>
+          <select id="payMode" onchange="checkPaymentMode()">
+            <option value="रोख (Cash)">रोख (Cash)</option>
+            <option value="ऑनलाइन UPI (GPay/PhonePe/Paytm)">ऑनलाइन / QR कोड स्कॅन</option>
+          </select>
+        </div>
+
+        <!-- QR Code Display Area -->
+        <div id="qrSection">
+          <p style="margin:0; font-weight:bold; color:#b71c1c;">स्कॅन करून पेमेंट करा (GPay / PhonePe / Paytm):</p>
+          <!-- QR Code Image -->
+          <img id="upiQrImage" src="" alt="UPI QR Code">
+          <p style="margin: 5px 0; font-size: 13px; color: #555;">पेमेंट झाल्यावर खालील बॉक्समध्ये १२ अंकी <b>UTR / Transaction Ref ID</b> टाका:</p>
+          <input type="text" id="utrNo" placeholder="UTR / Transaction No. टाका" style="width: 80%; text-align: center;">
+        </div>
+
+        <button type="submit" class="btn-submit">देणगी नोंद करा</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Admin Panel Section -->
+  <div class="card" id="adminPanel">
+    <h3>⚙️ मंडळ ॲडमिन पॅनल</h3>
+    <div class="stats">
+      <span>एकूण देणगी: ₹<span id="statTotalAmount">0</span></span>
+      <span>मंजूर पावत्या: <span id="statApproved">0</span></span>
+      <span>पेंडिंग पावत्या: <span id="statPending">0</span></span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>पावती क्र.</th>
+          <th>नाव</th>
+          <th>रक्कम</th>
+          <th>प्रकार</th>
+          <th>UTR / Ref ID</th>
+          <th>स्टेटस</th>
+          <th>क्रिया</th>
+        </tr>
+      </thead>
+      <tbody id="recordsBody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- Receipt Pop-up -->
+<div id="receiptModal">
+  <div class="receipt-box" id="printableReceipt">
+    <div class="receipt-header">
+      <h3 style="margin:0; color:#b71c1c;">मोरया तालिम मंडळ</h3>
+      <p style="margin:4px 0; font-size:13px; font-weight:bold;">गणेशोत्सव देणगी पावती</p>
+    </div>
+    <div class="receipt-body">
+      <div><strong>पावती क्र.:</strong> <span id="recNo"></span></div>
+      <div><strong>तारीख:</strong> <span id="recDate"></span></div>
+      <div><strong>श्री/श्रीमती:</strong> <span id="recName"></span></div>
+      <div><strong>मोबाईल / पत्ता:</strong> <span id="recDetails"></span></div>
+      <div><strong>स्वीकारलेली रक्कम:</strong> ₹<span id="recAmount"></span></div>
+      <div><strong>पेमेंट मोड:</strong> <span id="recMode"></span></div>
+      <div id="recUtrRow" style="display:none;"><strong>UTR क्र.:</strong> <span id="recUtr"></span></div>
+      <div style="margin-top:25px; text-align:right;"><strong>अध्यक्ष / खजिनदार</strong></div>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-top:15px;" class="no-print">
+      <button onclick="window.print()" class="btn-approve">🖨️ Print / Save PDF</button>
+      <button onclick="closeReceipt()" class="btn-delete">बंद करा</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // MANDAL UPI SETTINGS (moraya talim mandal)
+  const MANDAL_UPI_ID = "vishalmarathe094@okaxis"; // तुमची UPI ID टाका
+  const MANDAL_NAME = "Morya Talim Mandal";
+  const ADMIN_PIN = "1782026"; // ॲडमिन पासवर्ड
+
+  let donations = JSON.parse(localStorage.getItem('morya_donations_db')) || [];
+
+  function checkPaymentMode() {
+    const mode = document.getElementById('payMode').value;
+    const qrSec = document.getElementById('qrSection');
+    if (mode.includes('ऑनलाइन')) {
+      qrSec.style.display = 'block';
+      updateQrCode();
+    } else {
+      qrSec.style.display = 'none';
+    }
+  }
+
+  function updateQrCode() {
+    const amt = document.getElementById('amount').value || "0";
+    const upiUrl = `upi://pay?pa=${MANDAL_UPI_ID}&pn=${encodeURIComponent(MANDAL_NAME)}&am=${amt}&cu=INR`;
+    document.getElementById('upiQrImage').src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUrl)}`;
+  }
+
+  document.getElementById('donationForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const mode = document.getElementById('payMode').value;
+    const isOnline = mode.includes('ऑनलाइन');
+    const utr = document.getElementById('utrNo').value;
+
+    if (isOnline && !utr) {
+      alert("कृपया पेमेंट केल्यावर मिळालेला UTR / Transaction No. टाका!");
+      return;
+    }
+
+    const newEntry = {
+      receiptNo: 1001 + donations.length,
+      date: new Date().toLocaleDateString('mr-IN'),
+      name: document.getElementById('donorName').value,
+      amount: Number(document.getElementById('amount').value),
+      mobile: document.getElementById('mobile').value,
+      address: document.getElementById('address').value,
+      mode: mode,
+      utr: isOnline ? utr : 'N/A',
+      status: isOnline ? 'Pending' : 'Approved' // Cash is auto-approved, Online waits for admin
+    };
+
+    donations.push(newEntry);
+    localStorage.setItem('morya_donations_db', JSON.stringify(donations));
+    this.reset();
+    document.getElementById('qrSection').style.display = 'none';
+
+    if(isOnline) {
+      alert("धन्यवाद! तुमची ऑनलाइन देणगी नोंदवली आहे. मंडळाच्या ॲडमिनने व्हेरिफाय केल्यावर पावती कन्फर्म होईल.");
+    } else {
+      alert("नोंद पूर्ण झाली!");
+      viewReceipt(donations.length - 1);
+    }
+    renderTable();
+  });
+
+  function toggleAdmin() {
+    const panel = document.getElementById('adminPanel');
+    if (panel.style.display === 'block') {
+      panel.style.display = 'none';
+    } else {
+      const pin = prompt("ॲडमिन पिन (Password) टाका:");
+      if (pin === ADMIN_PIN) {
+        panel.style.display = 'block';
+        renderTable();
+      } else if (pin !== null) {
+        alert("चुकीचा पासवर्ड!");
+      }
+    }
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('recordsBody');
+    tbody.innerHTML = '';
+    let total = 0, approvedCount = 0, pendingCount = 0;
+
+    donations.forEach((item, index) => {
+      if (item.status === 'Approved') {
+        total += item.amount;
+        approvedCount++;
+      } else {
+        pendingCount++;
+      }
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>#${item.receiptNo}</td>
+        <td>${item.name}</td>
+        <td>₹${item.amount}</td>
+        <td>${item.mode}</td>
+        <td><b>${item.utr}</b></td>
+        <td>
+          <span class="${item.status === 'Approved' ? 'badge-approved' : 'badge-pending'}">
+            ${item.status === 'Approved' ? 'मंजूर' : 'पेंडिंग'}
+          </span>
+        </td>
+        <td>
+          ${item.status === 'Pending' ? `<button class="btn-approve" onclick="approvePayment(${index})">मंजूर करा ✅</button>` : ''}
+          ${item.status === 'Approved' ? `<button class="btn-view" onclick="viewReceipt(${index})">पावती 🖨️</button>` : ''}
+          <button class="btn-delete" onclick="deleteRecord(${index})">❌</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('statTotalAmount').innerText = total;
+    document.getElementById('statApproved').innerText = approvedCount;
+    document.getElementById('statPending').innerText = pendingCount;
+  }
+
+  function approvePayment(index) {
+    donations[index].status = 'Approved';
+    localStorage.setItem('morya_donations_db', JSON.stringify(donations));
+    renderTable();
+    alert("पेमेंट मंजूर केले आहे! आता पावती प्रिंट करता येईल.");
+    viewReceipt(index);
+  }
+
+  function viewReceipt(index) {
+    const item = donations[index];
+    document.getElementById('recNo').innerText = item.receiptNo;
+    document.getElementById('recDate').innerText = item.date;
+    document.getElementById('recName').innerText = item.name;
+    document.getElementById('recDetails').innerText = item.mobile + (item.address ? ' (' + item.address + ')' : '');
+    document.getElementById('recAmount').innerText = item.amount;
+    document.getElementById('recMode').innerText = item.mode;
+    
+    if (item.utr !== 'N/A') {
+      document.getElementById('recUtrRow').style.display = 'block';
+      document.getElementById('recUtr').innerText = item.utr;
+    } else {
+      document.getElementById('recUtrRow').style.display = 'none';
+    }
+
+    document.getElementById('receiptModal').style.display = 'flex';
+  }
+
+  function closeReceipt() {
+    document.getElementById('receiptModal').style.display = 'none';
+  }
+
+  function deleteRecord(index) {
+    if(confirm('नोंद डिलीट करायची आहे का?')) {
+      donations.splice(index, 1);
+      localStorage.setItem('morya_donations_db', JSON.stringify(donations));
+      renderTable();
+    }
+  }
+
+  renderTable();
+</script>
+</body>
+</html>
